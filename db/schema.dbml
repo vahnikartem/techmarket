@@ -1,0 +1,122 @@
+// ER-діаграма БД «Онлайн-магазин» — вставити на https://dbdiagram.io
+
+Table users {
+  user_id serial [pk]
+  email varchar(100) [not null, unique]
+  password_hash varchar(255) [not null]
+  first_name varchar(50) [not null]
+  last_name varchar(50) [not null]
+  phone varchar(20) [unique]
+  role varchar(10) [not null, default: 'customer', note: 'customer | admin']
+  created_at timestamp [not null]
+}
+
+Table addresses {
+  address_id serial [pk]
+  user_id integer [not null, ref: > users.user_id]
+  city varchar(60) [not null]
+  street varchar(120) [not null]
+  postal_code varchar(10)
+  is_default boolean [not null, default: false]
+}
+
+Table categories {
+  category_id serial [pk]
+  name varchar(60) [not null, unique]
+  parent_id integer [ref: > categories.category_id]
+}
+
+Table brands {
+  brand_id serial [pk]
+  name varchar(60) [not null, unique]
+  country varchar(60)
+}
+
+Table products {
+  product_id serial [pk]
+  sku varchar(20) [not null, unique]
+  name varchar(150) [not null]
+  description text
+  price numeric(10,2) [not null, note: '> 0']
+  category_id integer [not null, ref: > categories.category_id]
+  brand_id integer [ref: > brands.brand_id]
+  is_active boolean [not null, default: true]
+  image_url varchar(500)
+  image_credit varchar(200)
+  created_at timestamp [not null]
+}
+
+Table product_images {
+  product_id integer [pk, ref: - products.product_id]
+  content_type varchar(50) [not null, note: 'image/jpeg | image/png | image/webp | image/gif']
+  data bytea [not null, note: 'до 2 МБ']
+  uploaded_at timestamp [not null]
+}
+
+Table inventory {
+  product_id integer [pk, ref: - products.product_id]
+  quantity integer [not null, default: 0, note: '>= 0']
+  updated_at timestamp [not null]
+}
+
+Table cart_items {
+  user_id integer [not null, ref: > users.user_id]
+  product_id integer [not null, ref: > products.product_id]
+  quantity integer [not null, note: '1..99']
+  added_at timestamp [not null]
+  indexes { (user_id, product_id) [pk] }
+}
+
+Table orders {
+  order_id serial [pk]
+  user_id integer [not null, ref: > users.user_id]
+  address_id integer [not null, ref: > addresses.address_id]
+  status varchar(12) [not null, default: 'new', note: 'new | paid | shipped | delivered | cancelled']
+  total_amount numeric(12,2) [not null, default: 0]
+  created_at timestamp [not null]
+  updated_at timestamp [not null]
+}
+
+Table order_items {
+  order_id integer [not null, ref: > orders.order_id]
+  product_id integer [not null, ref: > products.product_id]
+  quantity integer [not null]
+  unit_price numeric(10,2) [not null]
+  indexes { (order_id, product_id) [pk] }
+}
+
+Table payments {
+  payment_id serial [pk]
+  order_id integer [not null, unique, ref: - orders.order_id]
+  amount numeric(12,2) [not null]
+  method varchar(12) [not null, note: 'card | cash | google_pay | apple_pay']
+  status varchar(10) [not null, default: 'pending', note: 'pending | success | failed | refunded']
+  paid_at timestamp
+}
+
+Table shipments {
+  shipment_id serial [pk]
+  order_id integer [not null, unique, ref: - orders.order_id]
+  carrier varchar(30) [not null, note: 'Нова пошта | Укрпошта | Meest']
+  tracking_number varchar(30) [unique]
+  shipped_at timestamp [not null]
+  delivered_at timestamp
+}
+
+Table reviews {
+  review_id serial [pk]
+  product_id integer [not null, ref: > products.product_id]
+  user_id integer [not null, ref: > users.user_id]
+  rating smallint [not null, note: '1..5']
+  comment text
+  created_at timestamp [not null]
+  indexes { (product_id, user_id) [unique] }
+}
+
+Table price_history {
+  history_id serial [pk]
+  product_id integer [not null, ref: > products.product_id]
+  old_price numeric(10,2) [not null]
+  new_price numeric(10,2) [not null]
+  changed_at timestamp [not null]
+}
