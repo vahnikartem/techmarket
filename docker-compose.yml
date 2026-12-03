@@ -1,0 +1,45 @@
+services:
+  db:
+    image: postgres:16
+    container_name: online_shop_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: online_shop
+      TZ: Europe/Kyiv
+    ports:
+      - "5433:5432"
+    volumes:
+      - shop_data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      # перевірка через TCP: під час виконання init.sql сервер слухає лише локальний сокет
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d online_shop"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - shop_net
+
+  app:
+    build: ./OnlineShop
+    container_name: online_shop_app
+    restart: unless-stopped
+    environment:
+      ConnectionStrings__DefaultConnection: "Host=db;Port=5432;Database=online_shop;Username=postgres;Password=postgres"
+      ASPNETCORE_ENVIRONMENT: Production
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - shop_net
+
+volumes:
+  shop_data:
+
+networks:
+  shop_net:
+    driver: bridge
